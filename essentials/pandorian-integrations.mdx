@@ -55,6 +55,8 @@ Connect each additional git organization the same way you connected your first �
 
 Multi-Org Governance adds one place to manage from, not shared rules or shared data. Each connected org keeps the guidelines it already has. Standardizing guidelines across orgs is a decision your team makes deliberately, on its own timeline.
 
+To enforce a guideline across every connected org, set it to the account level. See [Guideline Levels](#guideline-levels).
+
 ***
 ## Guidelines as Code
 
@@ -62,11 +64,29 @@ High-velocity teams can manage guidelines directly within their code repositorie
 
 If your team already uses internal markdown files or AI coding assistant skills, you can sync those same files to Pandorian — ensuring the rules your AI uses to write code are the exact same rules Pandorian uses to validate it.
 
+### Guideline Levels
+
+Every guideline has one of three levels, which decides where it's enforced:
+
+| Level | Where it's enforced |
+|---|---|
+| **Account** | Every PR in a matching language, across every git organization connected to the account |
+| **Organization** | The repositories of the git organization the guideline belongs to. This is the default level |
+| **Repository** | Only the repository the guideline is defined in. For that repository, repository-level guidelines replace organization-level guidelines. Account-level guidelines are still enforced |
+
+Set a guideline's level with the `guideline_level` attribute in its metadata (see [File Structure & Metadata](#file-structure--metadata)).
+
 ### How It Works
 
-1. Designate a repository and base directory (e.g., `/docs/guidelines`) in the **Integrations** tab
-2. Pandorian monitors that directory for `.md` files
-3. Any merge to the main branch triggers an update — guidelines are immediately enforced across all associated repositories
+Pandorian reads guideline files from two places:
+
+- **Any repository, under `/.pandorian/guidelines`:** Guideline files of any level in this folder are picked up from any of your repositories. You don't need to configure anything for this. Repository-level guidelines also require [Repository Guidelines](#repository-guidelines) to be turned on.
+- **A designated guideline repository (optional):** Set one directory in one repository (e.g., `/docs/guidelines`) as the source of truth for your guidelines. See [Configuration Steps](#configuration-steps).
+
+In both cases:
+
+1. Pandorian monitors the directory for `.md` files
+2. Any merge to the main branch triggers an update, and guidelines are immediately enforced where their level applies
 
 ### File Structure & Metadata
 
@@ -80,9 +100,8 @@ Each Markdown file must contain a YAML frontmatter block with a `pandorian-metad
 | `block_build` | boolean | `true` to block on violation; `false` defaults to monitor |
 | `category` | string | Area of focus (e.g., `security`, `performance`) |
 | `is_active` | boolean | Whether this guideline is currently enforced |
-| `account_level` | boolean | Whether this guideline should be globally enforced on all organizations within the account  |
+| `guideline_level` | string | Where the guideline is enforced: `ACCOUNT`, `ORGANIZATION`, or `REPOSITORY`. Defaults to `ORGANIZATION` |
 | `tags` | list | Strings for filtering and organization |
-
 ### Supported Categories
 
 Architecture, Code Quality & Maintainability, Reliability & Resilience, Performance & Scalability, Security, Data & Storage, Infrastructure & Environments, Observability
@@ -93,7 +112,7 @@ c, cobol, cpp, csharp, dockerfile, elixir, go, haskell, java, javascript, kotlin
 
 ### Implementation Example
 
-Create a file named `scala-expert.md` in your guidelines directory:
+Create a file named `scala-expert.md` in your guidelines directory (for example, `/.pandorian/guidelines/scala-expert.md`):
 
 ```yaml
 ---
@@ -104,7 +123,7 @@ pandorian-metadata:
   block_build: true
   category: Architecture
   is_active: true
-  account_level: false
+  guideline_level: ORGANIZATION
   tags: [scala, functional-programming, cats, fs2]
 ---
 
@@ -122,10 +141,49 @@ You are an elite Scala developer. When writing or reviewing code, ensure:
 
 ### Configuration Steps
 
+You only need these steps to set a designated guideline repository. Guidelines under `/.pandorian/guidelines` are picked up without any configuration.
+
 1. Navigate to **Integrations → Connections → Source Control** in the Pandorian platform
-2. Select the repository containing your `.md` files
-3. Provide the top-level directory path (e.g., `/docs/guidelines`)
-4. Save to trigger an initial import
+2. Under **Configuration**, click **Edit** next to **Guideline Repository**
+3. Select the repository containing your `.md` files
+4. Provide the top-level directory path (e.g., `/docs/guidelines`)
+5. Save to trigger an initial import
+
+### Repository Guidelines
+
+Repository Guidelines lets any repository define its own repository-level guidelines under `/.pandorian/guidelines`. These guidelines are enforced only on that repository.
+
+Only Account Owners and Owners can turn this setting on or off.
+
+**To turn it on:**
+
+1. Navigate to **Integrations → Connections → Source Control**
+2. Expand your source control provider (**GitHub**, **GitLab**, or **Azure DevOps**)
+3. Under **Configuration**, turn on **Repository Guidelines**
+
+When Repository Guidelines is on, Pandorian syncs the guidelines with `guideline_level: REPOSITORY` from each repository's `/.pandorian/guidelines` folder. Those guidelines:
+
+- Are enforced only on the repository they're defined in
+- Replace organization-level guidelines for that repository
+- Run alongside account-level guidelines, which are still enforced
+
+When the setting is off, guidelines with `guideline_level: REPOSITORY` aren't synced.
+
+For example, add this file to a repository's `/.pandorian/guidelines` folder to enforce it on that repository only:
+
+```yaml
+---
+pandorian-metadata:
+  id: go-expert
+  language_ids: [go]
+  title: Golang Expert
+  category: Code Quality & Maintainability
+  is_active: true
+  block_build: false
+  guideline_level: REPOSITORY
+  tags: ["golang", "syntax"]
+---
+```
 
 ### Exporting from the Guidelines Manager
 
@@ -139,12 +197,28 @@ valid Guidelines-as-Code — frontmatter, metadata, and rule body included.
 1. Open the **Guidelines** tab
 2. Select the guideline you want to export
 3. Click **Export**
-4. Commit the downloaded `.md` file(s) to your designated guidelines directory
+4. Commit the downloaded `.md` file(s) to your guidelines directory (for example, `/.pandorian/guidelines`)
 
 The exported file is already valid Guidelines-as-Code. It carries over
-`language_ids`, `title`, `block_build`, `category`, `is_active`, and `tags` exactly
+`id`, `language_ids`, `title`, `category`, `is_active`, `block_build`, `guideline_level`, and `tags` exactly
 as configured in the UI, so you can paste the contents straight into your
-guidelines directory with no reformatting. 
+guidelines directory with no reformatting.
+
+Example exported metadata:
+
+```yaml
+---
+pandorian-metadata:
+  id: enum_const_formatting
+  language_ids: [go]
+  title: Enum Const Formatting
+  category: Code Quality & Maintainability
+  is_active: true
+  block_build: false
+  guideline_level: REPOSITORY
+  tags: [golang, enums, syntax, formatting]
+---
+```
 
 
 ## Policy as Code
