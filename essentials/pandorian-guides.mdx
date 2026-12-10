@@ -169,7 +169,7 @@ This is also useful for Markdown files used by AI agents or coding assistant ski
 
 #### When to use Guidelines as Code instead
 
-Use **Guidelines as Code** when your team wants to manage guidelines directly from Git and review guideline changes through pull requests.
+Use **Guidelines as Code** when your team wants to manage guidelines directly from Git and review guideline changes through pull requests, or when a repository needs its own repository-level guidelines.
 
 
 ---
@@ -180,7 +180,67 @@ Guidelines as Code lets teams manage Pandorian guidelines from Markdown files in
 
 This is useful when engineering standards should be versioned, reviewed, and updated through the same workflow as code. Teams can use this to keep internal Markdown guidelines or AI coding assistant skill files aligned with the rules Pandorian enforces.
 
-Guidelines as Code is configured through the source control integration.
+#### Guideline levels
+
+Every guideline has a level that decides where it's enforced:
+
+| Level | Where it's enforced |
+| --- | --- |
+| **Account** | Every PR in a matching language, across every git organization connected to the account. |
+| **Organization** | The repositories of the git organization it belongs to. This is the default level. |
+| **Repository** | Only the repository it's defined in. For that repository, repository-level guidelines replace organization-level guidelines. Account-level guidelines still apply. |
+
+#### Where guidelines live
+
+Pandorian picks up guideline files from any of your repositories, as long as they live under `/.pandorian/guidelines`. You don't need to configure an integration for this. Account-level and organization-level guidelines can be managed this way from any repository.
+
+You can also set one folder in one repository as the source of truth for your guidelines. Configure this in **Integrations → Connections**, in your source control provider's settings, under **Guideline Repository**.
+
+#### Repository-level guidelines
+
+Repository-level guidelines let a repository define its own rules under `.pandorian/guidelines`, enforced only on that repository.
+
+To turn them on:
+
+1. Navigate to **Integrations → Connections**.
+2. Expand your source control provider (**GitHub**, **GitLab**, or **Azure DevOps**).
+3. Under **Configuration**, turn on **Repository Guidelines**.
+
+Only Account Owners and Owners can change this setting.
+
+When **Repository Guidelines** is on, Pandorian syncs the guidelines marked as repository level from each repository's `.pandorian/guidelines` folder. Those guidelines:
+
+- Are enforced only on the repository they're defined in.
+- Replace organization-level guidelines for that repository.
+- Run alongside account-level guidelines, which are still enforced.
+
+When the setting is off, guidelines marked as repository level aren't synced.
+
+#### Setting a guideline's level
+
+Set the level in each guideline file with the `guideline_level` attribute:
+
+| Attribute | Type | Default | Accepted values |
+| --- | --- | --- | --- |
+| `guideline_level` | string | `ORGANIZATION` | `ACCOUNT`, `ORGANIZATION`, `REPOSITORY` |
+
+If you leave `guideline_level` out, the guideline is created at the organization level.
+
+For example, this guideline is defined at the repository level:
+
+```yaml
+---
+pandorian-metadata:
+  id: go-expert
+  language_ids: [go]
+  title: Golang Expert
+  category: Code Quality & Maintainability
+  is_active: true
+  block_build: false
+  guideline_level: REPOSITORY
+  tags: ["golang", "syntax"]
+---
+```
 
 For setup details, see [Guidelines as Code](/essentials/pandorian-integrations#guidelines-as-code).
 
@@ -263,7 +323,7 @@ In Opt-In only mode, Organization Policy (organization-level Excluded Paths and 
 
 This setting applies to PR scans only. Full repository, targeted, and scheduled scans always run the single guideline you select, so the scan mode doesn't affect them.
 
-Account-level guidelines aren't affected by this setting. They always scan every PR in a matching language. For more on account-level guidelines, see [Guidelines as Code](/essentials/pandorian-integrations#guidelines-as-code).
+Account-level guidelines aren't affected by this setting. They always scan every PR in a matching language. For more on guideline levels, see [Guideline levels](#guideline-levels).
 
 #### Evaluation order
 
@@ -729,6 +789,7 @@ Use this for developers or stakeholders who need visibility into Pandorian but s
 | View scheduled scans | ✓ | ✓ | ✓ | — |
 | Create and edit scheduled scans | ✓ | ✓ | — | — |
 | Connect and edit integrations | ✓ | ✓ | — | — |
+| Turn on Repository Guidelines | ✓ | — | — | — |
 | Manage organization events and actions | ✓ | ✓ | — | — |
 | View, invite, and manage users | ✓ | ✓ | — | — |
 | Manage API keys | ✓ | ✓ | — | — |
@@ -742,6 +803,7 @@ On top of full organization access, Account Owners can:
 
 - Create and edit account-level guidelines, which scan every PR in a matching language across the account.
 - View and edit account-level policy, including the [Org Guidelines Scan Mode](#org-guidelines-scan-mode).
+- Turn [Repository Guidelines](#repository-level-guidelines) on or off (Owners can too).
 
 ---
 
